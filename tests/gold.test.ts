@@ -1,0 +1,102 @@
+import Deal from '@civ-clone/core-deal/Deal';
+import Effect from '@civ-clone/core-rule/Effect';
+import Game from '@civ-clone/core-game/Game';
+import Gold from '@civ-clone/base-city-yield-gold/Gold';
+import GoldEachTurnTerm from '../GoldEachTurnTerm';
+import Player from '@civ-clone/core-player/Player';
+import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
+import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import { agreements } from '@civ-clone/core-agreement/Agreement';
+import { brokenAgreements } from '@civ-clone/core-agreement/BrokenAgreement';
+import { carryOut } from '@civ-clone/core-deal/carryOut';
+import { checkDeal } from '@civ-clone/core-deal/settle';
+import { choicesOf } from '@civ-clone/core-deal/terms';
+import { expect } from 'chai';
+import register from '../registerRules';
+import { register as registerAgreements } from '@civ-clone/core-agreement/registerRules';
+
+const setUp = (...amounts: number[]) => {
+  const game = new Game(),
+    [a, b] = amounts.map((amount) => {
+      const player = new Player(game.rules),
+        treasury = new PlayerTreasury(
+          player,
+          Gold,
+          game.cityBuilds,
+          game.rules
+        );
+
+      treasury.set(amount);
+      game.playerTreasuries.register(treasury);
+
+      return player;
+    });
+
+  registerAgreements(game);
+  register(game);
+  game.rules.register(new TermInRules(new Effect((): boolean => true)));
+
+  return {
+    a,
+    b,
+    game,
+    gold: () =>
+      [a, b].map((player) =>
+        game.playerTreasuries.getByPlayerAndType(player, Gold).value()
+      ),
+    valid: (amount: number): boolean =>
+      checkDeal(
+        new Deal(a, b, new GoldEachTurnTerm(a, b, amount)),
+        game.rules
+      ) === null,
+  };
+};
+
+describe('GoldEachTurnTerm', (): void => {
+  it('pays nothing as the deal is made, then the amount at the start of each of its giver’s turns', async (): Promise<void> => {
+    const { a, b, game, gold } = setUp(100, 20);
+
+    await carryOut(new Deal(b, a, new GoldEachTurnTerm(a, b, 30)), game.rules);
+    expect(gold()).eql([100, 20]);
+
+    game.rules.process(TurnStart, b);
+    expect(gold()).eql([100, 20]);
+
+    game.rules.process(TurnStart, a);
+    game.rules.process(TurnStart, a);
+    expect(gold()).eql([40, 80]);
+  });
+
+  it('breaks the agreement when the gold isn’t there, and pays no part of it', async (): Promise<void> => {
+    const { a, b, game, gold } = setUp(50, 0);
+
+    await carryOut(new Deal(a, b, new GoldEachTurnTerm(a, b, 30)), game.rules);
+    game.rules.process(TurnStart, a);
+    game.rules.process(TurnStart, a);
+
+    expect(gold()).eql([20, 30]);
+    expect(game.extension(agreements).entries()).eql([]);
+    expect(game.extension(brokenAgreements).brokenBy(a, b).length).equal(1);
+  });
+
+  it('is a whole amount, of at least 1, and no more than its giver has', (): void => {
+    const { valid } = setUp(100, 0);
+
+    [0, -5, 1.5, NaN, Infinity, 101].forEach(
+      (amount) => expect(valid(amount)).false
+    );
+    expect([valid(1), valid(100)]).eql([true, true]);
+  });
+
+  it('is offered as all its giver has, or not at all with none', (): void => {
+    const { a, b, game } = setUp(100, 0);
+
+    expect(
+      choicesOf(a, b, GoldEachTurnTerm, game.rules).map((term) =>
+        (term as GoldEachTurnTerm).amount()
+      )
+    ).eql([100]);
+    expect(choicesOf(b, a, GoldEachTurnTerm, game.rules)).eql([]);
+  });
+});
