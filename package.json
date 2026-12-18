@@ -38,6 +38,7 @@
   },
   "dependencies": {
     "@civ-clone/base-city-yield-gold": "^0.1.1",
+    "@civ-clone/base-deal-term-gold": "^0.1.0",
     "@civ-clone/core-agreement": "^0.1.0",
     "@civ-clone/core-deal": "^0.1.0",
     "@civ-clone/core-game": "^0.1.20",

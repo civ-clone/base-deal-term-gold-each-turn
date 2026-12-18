@@ -5,6 +5,10 @@ import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
 import Term from '@civ-clone/core-deal/Term';
 import TermRuns from '@civ-clone/core-agreement/Rules/TermRuns';
 import TermChoices from '@civ-clone/core-deal/Rules/TermChoices';
+import DealValid from '@civ-clone/core-deal/Rules/DealValid';
+import Deal from '@civ-clone/core-deal/Deal';
+import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
+import owedEachTurn, { eachTurn } from './owed';
 import TermValid from '@civ-clone/core-deal/Rules/TermValid';
 import { choosing, termIs } from '@civ-clone/core-deal/criteria';
 import Game from '@civ-clone/core-game/Game';
@@ -12,8 +16,8 @@ import GoldEachTurnTerm from './GoldEachTurnTerm';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 
 /**
- * Gold each turn as a term in `game`. No more may be put down than its giver has now, so the first payment at least is
- *  there.
+ * Gold each turn as a term in `game`. No more may be put down than would leave its giver enough, as the deal is made, for
+ *  the next payment on everything they owe.
  */
 export const register = (game: Game): void => {
   game.classes.register(GoldEachTurnTerm);
@@ -49,6 +53,26 @@ export const register = (game: Game): void => {
           treasuryOf(term.to()) !== undefined
         );
       })
+    ),
+    new DealValid(
+      'base-deal-term-gold-each-turn:deal/valid/next-payment',
+      new Effect((deal: Deal): boolean =>
+        deal.players().every((player) => {
+          const terms = deal.terms(player),
+            promised = eachTurn(terms);
+
+          // A player who owes more than they have may still make any other deal.
+          return (
+            promised === 0 ||
+            terms
+              .filter((term): term is GoldTerm => term instanceof GoldTerm)
+              .reduce((total, term) => total + term.amount(), 0) +
+              promised +
+              owedEachTurn(game, player) <=
+              (treasuryOf(player)?.value() ?? 0)
+          );
+        })
+      )
     ),
     new TermRuns(
       'base-deal-term-gold-each-turn:runs',

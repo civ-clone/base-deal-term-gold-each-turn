@@ -18,6 +18,10 @@ import { expect } from 'chai';
 import { hydrate } from '@civ-clone/core-save-game/hydrate';
 import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
 import { save } from '@civ-clone/core-save-game/save';
+import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
+import TermCarriedOut from '@civ-clone/core-deal/Rules/TermCarriedOut';
+import { owedEachTurn } from '../owed';
+import { termIs } from '@civ-clone/core-deal/criteria';
 import register from '../registerRules';
 import { register as registerAgreements } from '@civ-clone/core-agreement/registerRules';
 
@@ -106,6 +110,31 @@ describe('GoldEachTurnTerm', (): void => {
       )
     ).eql([100]);
     expect(choicesOf(b, a, GoldEachTurnTerm, game.rules)).eql([]);
+  });
+
+  it('leaves enough for the next payment on everything its giver owes', async (): Promise<void> => {
+    const { a, b, game } = setUp(100, 1000),
+      made = (now: number, each: number) =>
+        checkDeal(
+          new Deal(
+            a,
+            b,
+            new GoldTerm(a, b, now),
+            new GoldEachTurnTerm(a, b, each)
+          ),
+          game.rules
+        )?.reason ?? null;
+
+    game.rules.register(
+      new TermCarriedOut(termIs(GoldTerm), new Effect((): void => {}))
+    );
+    expect([made(60, 40), made(60, 41)]).eql([null, 'together']);
+
+    await carryOut(new Deal(a, b, new GoldEachTurnTerm(a, b, 30)), game.rules);
+    expect([made(30, 40), made(30, 41)]).eql([null, 'together']);
+    // What the other player owes is theirs.
+    expect(owedEachTurn(game, a)).equal(30);
+    expect(owedEachTurn(game, b)).equal(0);
   });
 
   it('goes on paying after a save', async (): Promise<void> => {
