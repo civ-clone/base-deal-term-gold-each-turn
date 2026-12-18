@@ -1,3 +1,4 @@
+import Civilization from '@civ-clone/core-civilization/Civilization';
 import Deal from '@civ-clone/core-deal/Deal';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
@@ -12,9 +13,16 @@ import { brokenAgreements } from '@civ-clone/core-agreement/BrokenAgreement';
 import { carryOut } from '@civ-clone/core-deal/carryOut';
 import { checkDeal } from '@civ-clone/core-deal/settle';
 import { choicesOf } from '@civ-clone/core-deal/terms';
+import { SaveGame } from '@civ-clone/core-save-game/SaveGame';
 import { expect } from 'chai';
+import { hydrate } from '@civ-clone/core-save-game/hydrate';
+import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
+import { save } from '@civ-clone/core-save-game/save';
 import register from '../registerRules';
 import { register as registerAgreements } from '@civ-clone/core-agreement/registerRules';
+
+class Greek extends Civilization {}
+class English extends Civilization {}
 
 const setUp = (...amounts: number[]) => {
   const game = new Game(),
@@ -98,5 +106,40 @@ describe('GoldEachTurnTerm', (): void => {
       )
     ).eql([100]);
     expect(choicesOf(b, a, GoldEachTurnTerm, game.rules)).eql([]);
+  });
+
+  it('goes on paying after a save', async (): Promise<void> => {
+    const { a, b, game } = setUp(100, 0),
+      ready = (one: Game): Game => {
+        registerClasses(one);
+        one.classes.register(Greek, English, Gold);
+        one.engine.registerPlugins({ '@civ-clone/core-save-game': 'test' });
+
+        return one;
+      },
+      loaded = ready(new Game());
+
+    registerAgreements(loaded);
+    register(loaded);
+    ready(game);
+    a.setCivilization(new Greek());
+    b.setCivilization(new English());
+    game.players.register(a, b);
+
+    await carryOut(new Deal(a, b, new GoldEachTurnTerm(a, b, 30)), game.rules);
+    game.rules.process(TurnStart, a);
+    hydrate(JSON.parse(JSON.stringify(save(game))) as SaveGame, loaded);
+
+    const [agreement] = loaded.extension(agreements).entries(),
+      [from, to] = agreement.players();
+
+    expect(agreement.left(from)).equal(29);
+    expect(agreement.terms()[0]).instanceof(GoldEachTurnTerm);
+    loaded.rules.process(TurnStart, from);
+    expect(
+      [from, to].map((player) =>
+        loaded.playerTreasuries.getByPlayerAndType(player, Gold).value()
+      )
+    ).eql([40, 60]);
   });
 });

@@ -25,6 +25,8 @@
     "ts:compile": "tsc --build tsconfig.json"
   },
   "devDependencies": {
+    "@civ-clone/core-civilization": "^0.1.8",
+    "@civ-clone/core-save-game": "^0.1.27",
     "@types/chai": "^4.3.4",
     "@types/mocha": "^10.0.1",
     "@types/node": "^18.15.0",
