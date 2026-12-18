@@ -24,7 +24,8 @@ const register = (game) => {
         .find((treasury) => treasury.yield() === Gold_1.default);
     game.rules.register(new TermChoices_1.default('base-deal-term-gold-each-turn:choices', (0, criteria_1.choosing)(GoldEachTurnTerm_1.default), new Effect_1.default((from, to) => {
         var _a, _b;
-        const all = Math.floor((_b = (_a = treasuryOf(from)) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0);
+        // What is left once everything owed has been paid.
+        const all = Math.floor(((_b = (_a = treasuryOf(from)) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0) - (0, owed_1.default)(game, from));
         return all > 0 && treasuryOf(to) !== undefined
             ? [new GoldEachTurnTerm_1.default(from, to, all)]
             : [];

@@ -101,7 +101,7 @@ describe('GoldEachTurnTerm', (): void => {
     expect([valid(1), valid(100)]).eql([true, true]);
   });
 
-  it('is offered as all its giver has, or not at all with none', (): void => {
+  it('is offered as all its giver has and doesn’t owe, or not at all with none', (): void => {
     const { a, b, game } = setUp(100, 0);
 
     expect(
@@ -132,6 +132,16 @@ describe('GoldEachTurnTerm', (): void => {
 
     await carryOut(new Deal(a, b, new GoldEachTurnTerm(a, b, 30)), game.rules);
     expect([made(30, 40), made(30, 41)]).eql([null, 'together']);
+    // What is offered is what could be put down: all that isn't owed.
+    expect(
+      (choicesOf(a, b, GoldEachTurnTerm, game.rules)[0] as any).amount()
+    ).equal(70);
+    // Someone who owes more than they have can still make a deal of something else.
+    game.playerTreasuries.getByPlayerAndType(a, Gold).set(10);
+    expect(checkDeal(new Deal(a, b, new GoldTerm(a, b, 10)), game.rules)).equal(
+      null
+    );
+    expect(choicesOf(a, b, GoldEachTurnTerm, game.rules)).eql([]);
     // What the other player owes is theirs.
     expect(owedEachTurn(game, a)).equal(30);
     expect(owedEachTurn(game, b)).equal(0);

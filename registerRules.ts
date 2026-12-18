@@ -33,7 +33,10 @@ export const register = (game: Game): void => {
       'base-deal-term-gold-each-turn:choices',
       choosing(GoldEachTurnTerm),
       new Effect((from: Player, to: Player): Term[] => {
-        const all = Math.floor(treasuryOf(from)?.value() ?? 0);
+        // What is left once everything owed has been paid.
+        const all = Math.floor(
+          (treasuryOf(from)?.value() ?? 0) - owedEachTurn(game, from)
+        );
 
         return all > 0 && treasuryOf(to) !== undefined
           ? [new GoldEachTurnTerm(from, to, all)]
