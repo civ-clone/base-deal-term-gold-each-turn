@@ -93,6 +93,28 @@ describe('GoldEachTurnTerm', (): void => {
     expect(game.extension(brokenAgreements).brokenBy(a, b).length).equal(1);
   });
 
+  it('pays for none of an agreement that its giver can’t pay for all of', async (): Promise<void> => {
+    const { a, b, game, gold } = setUp(50, 0);
+
+    await carryOut(
+      new Deal(
+        a,
+        b,
+        new GoldEachTurnTerm(a, b, 20),
+        new GoldEachTurnTerm(a, b, 10)
+      ),
+      game.rules
+    );
+    game.rules.process(TurnStart, a);
+    expect(gold()).eql([20, 30]);
+
+    // Enough for the first and not for both.
+    game.playerTreasuries.getByPlayerAndType(a, Gold).set(25);
+    game.rules.process(TurnStart, a);
+    expect(gold()).eql([25, 30]);
+    expect(game.extension(agreements).entries()).eql([]);
+  });
+
   it('is a whole amount, of at least 1, and no more than its giver has', (): void => {
     const { valid } = setUp(100, 0);
 

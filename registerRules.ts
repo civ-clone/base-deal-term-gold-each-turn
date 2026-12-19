@@ -8,7 +8,8 @@ import TermChoices from '@civ-clone/core-deal/Rules/TermChoices';
 import DealValid from '@civ-clone/core-deal/Rules/DealValid';
 import Deal from '@civ-clone/core-deal/Deal';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
-import owedEachTurn, { eachTurn } from './owed';
+import owedEachTurn, { eachTurn, neededFor } from './owed';
+import Agreement from '@civ-clone/core-agreement/Agreement';
 import TermValid from '@civ-clone/core-deal/Rules/TermValid';
 import { choosing, termIs } from '@civ-clone/core-deal/criteria';
 import Game from '@civ-clone/core-game/Game';
@@ -80,12 +81,16 @@ export const register = (game: Game): void => {
     new TermRuns(
       'base-deal-term-gold-each-turn:runs',
       termIs(GoldEachTurnTerm),
-      new Effect((term: Term): boolean => {
+      new Effect((term: Term, agreement: Agreement): boolean => {
         const amount = (term as GoldEachTurnTerm).amount(),
           from = treasuryOf(term.from()),
           to = treasuryOf(term.to());
 
-        if (from === undefined || to === undefined || from.value() < amount) {
+        if (
+          from === undefined ||
+          to === undefined ||
+          from.value() < neededFor(term as GoldEachTurnTerm, agreement)
+        ) {
           return false;
         }
 
