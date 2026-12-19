@@ -1,5 +1,6 @@
 import Civilization from '@civ-clone/core-civilization/Civilization';
 import Deal from '@civ-clone/core-deal/Deal';
+import EachTurnTerm from '../EachTurnTerm';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
@@ -145,6 +146,19 @@ describe('GoldEachTurnTerm', (): void => {
     // What the other player owes is theirs.
     expect(owedEachTurn(game, a)).equal(30);
     expect(owedEachTurn(game, b)).equal(0);
+  });
+
+  it('counts any other kind that costs its giver gold each turn in what they owe', async (): Promise<void> => {
+    class Fund extends EachTurnTerm {}
+
+    const { a, b, game, gold, valid } = setUp(100, 0);
+
+    await carryOut(new Deal(a, b, new Fund(a, b, 60)), game.rules);
+    expect(owedEachTurn(game, a)).equal(60);
+    expect([valid(40), valid(41)]).eql([true, false]);
+    // What it does is for its own rules to say.
+    game.rules.process(TurnStart, a);
+    expect(gold()).eql([100, 0]);
   });
 
   it('goes on paying after a save', async (): Promise<void> => {

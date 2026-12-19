@@ -11,4 +11,7 @@ have (`DealValid`), so the next payment is there as the deal is made. `owedEachT
 The first payment is at the start of the giver's next turn. One they haven't the gold for isn't paid in part: the
 agreement ends, broken by them.
 
+Another kind of term that costs its giver gold each turn extends `EachTurnTerm`, as this one does, and counts in all of
+that: what they owe is one sum, whatever it pays for.
+
 Whether a game has it is the rule set's (`TermInRules`).
