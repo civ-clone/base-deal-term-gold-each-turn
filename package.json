@@ -1,6 +1,6 @@
 {
   "name": "@civ-clone/base-deal-term-gold-each-turn",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Gold each turn as a term of a deal in civ-clone.",
   "main": "index.js",
   "files": [

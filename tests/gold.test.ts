@@ -1,5 +1,6 @@
 import Civilization from '@civ-clone/core-civilization/Civilization';
 import Deal from '@civ-clone/core-deal/Deal';
+import EachTurnTerm from '../EachTurnTerm';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
@@ -92,6 +93,28 @@ describe('GoldEachTurnTerm', (): void => {
     expect(game.extension(brokenAgreements).brokenBy(a, b).length).equal(1);
   });
 
+  it('pays for none of an agreement that its giver can’t pay for all of', async (): Promise<void> => {
+    const { a, b, game, gold } = setUp(50, 0);
+
+    await carryOut(
+      new Deal(
+        a,
+        b,
+        new GoldEachTurnTerm(a, b, 20),
+        new GoldEachTurnTerm(a, b, 10)
+      ),
+      game.rules
+    );
+    game.rules.process(TurnStart, a);
+    expect(gold()).eql([20, 30]);
+
+    // Enough for the first and not for both.
+    game.playerTreasuries.getByPlayerAndType(a, Gold).set(25);
+    game.rules.process(TurnStart, a);
+    expect(gold()).eql([25, 30]);
+    expect(game.extension(agreements).entries()).eql([]);
+  });
+
   it('is a whole amount, of at least 1, and no more than its giver has', (): void => {
     const { valid } = setUp(100, 0);
 
@@ -145,6 +168,19 @@ describe('GoldEachTurnTerm', (): void => {
     // What the other player owes is theirs.
     expect(owedEachTurn(game, a)).equal(30);
     expect(owedEachTurn(game, b)).equal(0);
+  });
+
+  it('counts any other kind that costs its giver gold each turn in what they owe', async (): Promise<void> => {
+    class Fund extends EachTurnTerm {}
+
+    const { a, b, game, gold, valid } = setUp(100, 0);
+
+    await carryOut(new Deal(a, b, new Fund(a, b, 60)), game.rules);
+    expect(owedEachTurn(game, a)).equal(60);
+    expect([valid(40), valid(41)]).eql([true, false]);
+    // What it does is for its own rules to say.
+    game.rules.process(TurnStart, a);
+    expect(gold()).eql([100, 0]);
   });
 
   it('goes on paying after a save', async (): Promise<void> => {
